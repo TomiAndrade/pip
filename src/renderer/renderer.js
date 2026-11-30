@@ -293,6 +293,7 @@ pip.onFocusSession(id => showDetail(sessions.get(id)));
 
 // La mascota achica y agranda; el texto de al lado abre el agente principal.
 $('pipBtn').onclick = () => setMini(!mini);
+$('closeBtn').onclick = () => pip.hide();   // como "Ocultar Pip": vuelve desde la bandeja
 $('mainBtn').onclick = () => {
   if (!main) { open = !open; detailId = null; render(); }
   else if (open && detailId === main.id) { open = false; detailId = null; render(); }

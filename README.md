@@ -31,6 +31,8 @@ avisa fin de turno.
   borde derecho (la mascota queda a la derecha y al agrandarse crece hacia la izquierda) y nunca se
   sale de la pantalla.
 - **Opciones** (pie del panel): quitar terminadas, achicar, ocultar y desconectar Claude Code / Codex.
+- La **×** chiquita en la esquina de la pastilla (aparece al pasar el mouse) oculta Pip; vuelve
+  desde el ícono de la bandeja.
 - **Ir a Claude** trae Claude Desktop al frente; en sesiones de Codex es **Ir a Codex** (la ventana
   de Codex Desktop es un `ChatGPT.exe` del paquete `OpenAI.Codex_*`). Una sesión de la CLI en una
   terminal no se puede enfocar.
