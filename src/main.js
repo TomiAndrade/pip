@@ -229,11 +229,13 @@ function focusApp(name) {
 
 /* ---------- IPC ---------- */
 ipcMain.on('pip:ready', () => { sendState(); loadInitial(); });
-ipcMain.on('pip:resize', (_e, h) => {
+ipcMain.on('pip:resize', (_e, h, w) => {
   if (!win || !Number.isFinite(h)) return;
   const height = Math.max(40, Math.min(Math.ceil(h), maxHeight()));
   const b = win.getBounds();
-  if (b.height !== height || b.width !== WIDTH) win.setBounds({ x: b.x, y: b.y, width: WIDTH, height });
+  // Ancho: el del modo mini si viene, si no el normal. La esquina izquierda queda fija.
+  const width = Number.isFinite(w) ? Math.max(48, Math.min(Math.ceil(w), WIDTH)) : WIDTH;
+  if (b.height !== height || b.width !== width) win.setBounds({ x: b.x, y: b.y, width, height });
 });
 ipcMain.on('pip:notify', (_e, { title, body, id }) => {
   if (!Notification.isSupported()) return;

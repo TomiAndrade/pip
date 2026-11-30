@@ -7,6 +7,10 @@ const ST = { working: ['Trabajando', 'var(--work)'], question: ['Tiene una pregu
 const ASK = ['AskUserQuestion', 'ExitPlanMode', 'request_user_input'];   // la última es de Codex
 const APP = { claude: 'Claude', codex: 'Codex' };
 let hooks = 'off', codexHooks = 'none', sawCodex = false, nodeOk = true, maxH = 800;
+// Sesiones terminadas que quitaste de la lista: id → cuándo (segundos). Se recuerdan porque
+// al abrir Pip se relee todo el log; si la sesión vuelve a tener actividad, reaparece.
+let dismissed = new Map();
+let mini = false, lastW = 0;   // modo mini: solo la mascota
 let sessions = new Map(), open = false, detailId = null, pend = '', main = null, last = {}, lastH = 0, lastAtt = -1;
 
 const now = () => Date.now() / 1000;
@@ -16,6 +20,11 @@ const proj = s => (s.cwd || '').split(/[\\/]/).filter(Boolean).pop() || '';
 // Codex puede mandar el comando como string o como argv.
 const cmdOf = inp => Array.isArray(inp && inp.command) ? inp.command.join(' ') : (inp && inp.command) || '';
 const ago = ts => { const d = now() - ts; return d < 45 ? 'recién' : d < 3600 ? `hace ${Math.round(d / 60)} min` : `hace ${Math.round(d / 3600)} h`; };
+// localStorage puede fallar (perfil bloqueado, etc.): Pip tiene que andar igual sin él.
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (_) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} },
+};
 const say = t => { $('msg').textContent = t; fit(); if (t) setTimeout(() => { if ($('msg').textContent === t) { $('msg').textContent = ''; fit(); } }, 6000); };
 const set = (id, html) => { if (last[id] !== html) { last[id] = html; $(id).innerHTML = html; } };
 
@@ -52,6 +61,7 @@ function apply(rec, isLive) {
   if (!s) { s = { id, src: cx ? 'codex' : 'claude', title: '', cwd: '', status: 'idle', todos: [], sub: 0, tool: '', msg: '', cmd: '', cmdDesc: '', since: ts, last: ts, seen: true }; sessions.set(id, s); }
   const prev = s.status, tool = e.tool_name || '', inp = e.tool_input;
   s.last = ts; if (e.cwd) s.cwd = e.cwd;
+  if (dismissed.has(id) && ts > dismissed.get(id)) { dismissed.delete(id); saveDismissed(); }
   if (ev === 'UserPromptSubmit') {
     const p = clean(e.prompt); if (!s.title) s.title = p;
     s.status = 'working'; s.since = ts; s.msg = ''; s.tool = ''; s.seen = true;
@@ -112,7 +122,17 @@ function prune() {
     if (now() - s.last > 12 * 3600) sessions.delete(s.id);
     else if (now() - s.last > 1800) s.seen = true;
   }
+  let changed = false;
+  for (const [id, t] of dismissed) if (now() - t > 12 * 3600) { dismissed.delete(id); changed = true; }
+  if (changed) saveDismissed();
 }
+function saveDismissed() { store.set('pip.dismissed', [...dismissed]); }
+function dismiss(ids) {
+  const t = now();
+  for (const id of ids) { dismissed.set(id, t); if (detailId === id) detailId = null; }
+  saveDismissed(); render();
+}
+const visible = () => [...sessions.values()].filter(s => !dismissed.has(s.id));
 
 /* ---------- vistas ---------- */
 function view(s) {
@@ -131,7 +151,8 @@ const rank = s => { const st = view(s).st; return st === 'question' || st === 'p
 const barHTML = v => `<span class="bar${v.p == null && v.st === 'working' ? ' ind' : ''}"><i style="--p:${v.p == null ? 0 : Math.round(v.p * 100)}%"></i></span>`;
 function row(s) {
   const v = view(s), info = (s.src === 'codex' ? 'Codex · ' : '') + (v.proj && v.proj !== v.title ? v.proj + ' · ' : '') + v.sub;
-  return `<li><button class="row${v.st === 'done' && !s.seen ? ' new' : ''}" data-id="${esc(s.id)}" style="--c:${ST[v.st][1]}"><span class="dot"></span><span class="tx"><b>${esc(v.title)}</b><small>${esc(info)}</small>${barHTML(v)}</span><span class="tm">${esc(v.tm)}</span></button></li>`;
+  const x = v.st === 'done' ? `<button class="x" data-dismiss="${esc(s.id)}" title="Quitar de la lista" aria-label="Quitar ${esc(v.title)} de la lista">×</button>` : '';
+  return `<li${x ? ' class="can-x"' : ''}><button class="row${v.st === 'done' && !s.seen ? ' new' : ''}" data-id="${esc(s.id)}" style="--c:${ST[v.st][1]}"><span class="dot"></span><span class="tx"><b>${esc(v.title)}</b><small>${esc(info)}</small>${barHTML(v)}</span><span class="tm">${esc(v.tm)}</span></button>${x}</li>`;
 }
 function detailHTML(s) {
   const v = view(s), info = (s.src === 'codex' ? 'Codex · ' : '') + (v.proj && v.proj !== v.title ? v.proj + ' · ' : '') + v.sub;
@@ -162,15 +183,17 @@ function setupHTML() {
 }
 function footHTML() {
   let h = '<span>Tocá un agente para ver sus tareas.</span>';
+  if (visible().some(s => view(s).st === 'done')) h += '<button data-act="cleardone">Quitar terminadas</button>';
   if (hooks === 'on' || hooks === 'old') h += '<button data-act="unhooks">Quitar hooks</button>';
   if (codexHooks === 'on' || codexHooks === 'old') h += '<button data-act="uncxhooks">Quitar Codex</button>';
+  h += '<button data-act="mini">Achicar</button>';
   h += '<button data-act="hide">Ocultar</button>';
   return h;
 }
 function render() {
-  const list = [...sessions.values()].sort((a, b) => rank(a) - rank(b) || b.last - a.last);
+  const list = visible().sort((a, b) => rank(a) - rank(b) || b.last - a.last);
   main = list[0] || null; const v = main && view(main);
-  if (detailId && !sessions.has(detailId)) detailId = null;
+  if (detailId && (!sessions.has(detailId) || dismissed.has(detailId))) detailId = null;
   set('pipBox', pix(v ? v.st : 'idle'));
   $('pill').style.setProperty('--c', v ? ST[v.st][1] : 'var(--idle)');
   $('mTitle').textContent = v ? v.title : 'Sin agentes activos';
@@ -187,16 +210,27 @@ function render() {
   if (att !== lastAtt) { lastAtt = att; pip.attention(att); }
   fit();
 }
-// Ajusta la ventana al alto del contenido.
+// Ajusta la ventana al contenido. En mini también achica el ancho: si no, el área
+// transparente de la ventana seguiría tapando los clics a lo que hay debajo.
 function fit() {
   requestAnimationFrame(() => {
     const pillH = $('pill').getBoundingClientRect().height;
     document.documentElement.style.setProperty('--maxp', Math.max(120, maxH - pillH - 16 - 6) + 'px');
-    const h = Math.ceil($('widget').getBoundingClientRect().height) + 16;
-    if (h !== lastH) { lastH = h; pip.resize(h); }
+    const r = $('widget').getBoundingClientRect();
+    const h = Math.ceil(r.height) + 16, w = mini ? Math.ceil(r.width) + 16 : 0;
+    if (h !== lastH || w !== lastW) { lastH = h; lastW = w; pip.resize(h, w || undefined); }
   });
 }
-function showDetail(s) { if (!s) return; s.seen = true; open = true; detailId = s.id; render(); }
+function setMini(on, save = true) {
+  mini = !!on;
+  if (mini) { open = false; detailId = null; }
+  document.body.classList.toggle('mini', mini);
+  $('mainBtn').setAttribute('aria-label', mini ? 'Agrandar Pip' : 'Ver el agente principal');
+  $('mainBtn').title = mini ? 'Agrandar' : '';
+  if (save) store.set('pip.mini', mini);
+  lastH = 0; render();
+}
+function showDetail(s) { if (!s) return; if (mini) setMini(false); s.seen = true; open = true; detailId = s.id; render(); }
 async function openSession(s) {
   if (!s) return; s.seen = true; render();
   const app = s.src === 'codex' ? 'codex' : 'claude';
@@ -207,6 +241,8 @@ async function act(a, el) {
   try {
     if (a === 'back') detailId = null;
     else if (a === 'hide') pip.hide();
+    else if (a === 'mini') { setMini(true); return; }
+    else if (a === 'cleardone') { dismiss(visible().filter(s => view(s).st === 'done').map(s => s.id)); return; }
     else if (a === 'hooks' || a === 'unhooks') {
       if (el) el.disabled = true;
       const r = await pip.setHooks(a === 'hooks');
@@ -238,6 +274,7 @@ pip.onEvents(({ text, live, reset }) => {
 pip.onFocusSession(id => showDetail(sessions.get(id)));
 
 $('mainBtn').onclick = () => {
+  if (mini) { setMini(false); return; }
   if (!main) { open = !open; detailId = null; render(); }
   else if (open && detailId === main.id) { open = false; detailId = null; render(); }
   else showDetail(main);
@@ -245,12 +282,15 @@ $('mainBtn').onclick = () => {
 $('tog').onclick = () => { open = !open; detailId = null; render(); };
 $('panel').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.id) showDetail(sessions.get(b.dataset.id));
+  if (b.dataset.dismiss) dismiss([b.dataset.dismiss]);
+  else if (b.dataset.id) showDetail(sessions.get(b.dataset.id));
   else if (b.dataset.go) openSession(sessions.get(b.dataset.go));
   else if (b.dataset.act) act(b.dataset.act, b);
 };
 $('pill').addEventListener('animationend', () => $('pill').classList.remove('ping'));
-
+{ const d = store.get('pip.dismissed', []);
+  if (Array.isArray(d)) dismissed = new Map(d.filter(p => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]))); }
+if (store.get('pip.mini', false) === true) setMini(true, false);
 render();
 pip.ready();
 if (document.fonts) document.fonts.ready.then(() => { lastH = 0; fit(); });

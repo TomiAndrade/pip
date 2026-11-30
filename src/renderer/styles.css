@@ -15,6 +15,10 @@ button:focus-visible{outline:2px solid var(--org);outline-offset:2px}
 #widget{width:324px;color:var(--txt)}
 #pill{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 4px;background:var(--glass);border:1px solid var(--line);border-radius:22px;--c:var(--idle)}
 #pill.ping{animation:ping 1.1s ease-out}
+/* modo mini: solo la mascota (y el agarre para moverla) */
+body.mini #widget{width:max-content}
+body.mini .info,body.mini .tog,body.mini #panel{display:none!important}
+body.mini .main{flex:none}
 @keyframes ping{0%{box-shadow:0 0 0 0 var(--c)}100%{box-shadow:0 0 0 8px transparent}}
 .grip{width:12px;align-self:stretch;border-radius:8px;-webkit-app-region:drag;cursor:grab;background:radial-gradient(circle,#4a4a4a 1.3px,transparent 1.6px) 0 50%/6px 6px;margin-block:12px}
 .main{flex:1;display:flex;align-items:center;gap:9px;text-align:left;padding:2px 4px;border-radius:16px;-webkit-app-region:no-drag}
@@ -37,6 +41,11 @@ button:focus-visible{outline:2px solid var(--org);outline-offset:2px}
 .row{width:100%;display:grid;grid-template-columns:10px 1fr auto;gap:10px;align-items:start;text-align:left;padding:9px 10px;border-radius:12px}
 .row:hover{background:rgba(255,255,255,.06)}
 .row.new{background:rgba(79,220,138,.08)}
+/* quitar sesiones terminadas */
+#list li{position:relative}
+#list li.can-x .row{padding-right:40px}
+.x{position:absolute;top:50%;right:6px;transform:translateY(-50%);width:28px;height:28px;border-radius:8px;font-size:18px;line-height:1;color:var(--mut)}
+.x:hover{background:rgba(255,255,255,.09);color:#fff}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:5px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
 .tx{display:grid;gap:3px}
 .tx b{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
