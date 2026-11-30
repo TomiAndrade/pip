@@ -1,0 +1,39 @@
+# dependencias y builds
+node_modules/
+dist/
+out/
+release/
+*.exe
+*.blockmap
+builder-debug.yml
+
+# secretos
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# estado local / logs de agentes (nunca subir)
+events.jsonl
+events.prev.jsonl
+window-state.json
+*.log
+npm-debug.log*
+yarn-error.log
+
+# herramientas locales
+.claude/
+.codex/
+.pip-home/
+
+# editor / SO
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# prototipo de la raiz (no el de src/renderer)
+/index.html

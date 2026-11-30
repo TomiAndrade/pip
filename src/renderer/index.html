@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:">
+<title>Pip</title>
+<link rel="stylesheet" href="../../node_modules/@fontsource/nunito/latin-600.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/nunito/latin-700.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/nunito/latin-800.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/nunito/latin-900.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/jetbrains-mono/latin-500.css">
+<link rel="stylesheet" href="../../node_modules/@fontsource/jetbrains-mono/latin-700.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div id="widget">
+  <div id="pill">
+    <div class="grip" title="Arrastrar"></div>
+    <button class="main" id="mainBtn" aria-label="Ver el agente principal">
+      <span id="pipBox"></span>
+      <span class="info"><span id="mTitle">Pip</span><span id="mSub"></span><span class="bar" id="mBar"><i></i></span></span>
+    </button>
+    <button class="tog" id="tog" aria-expanded="false" aria-label="Ver todos los agentes"><span id="count">0</span><svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+  </div>
+  <div id="panel" hidden>
+    <div id="setup"></div>
+    <div id="msg"></div>
+    <div id="detail"></div>
+    <ul id="list"></ul>
+    <div class="foot" id="foot"></div>
+  </div>
+</div>
+<script src="renderer.js"></script>
+</body>
+</html>
