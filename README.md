@@ -24,6 +24,10 @@ avisa fin de turno.
 
 - Arrastrá la pastilla desde los puntitos de la izquierda; la posición se recuerda.
 - Click en el agente principal o en uno de la lista para ver sus tareas y el último comando.
+- Las sesiones terminadas tienen una **×** para sacarlas de la lista, y el pie del panel tiene
+  **Quitar terminadas**. Se recuerda entre aperturas; si la sesión vuelve a tener actividad, reaparece.
+- **Achicar** (pie del panel) deja solo la mascota, que igual cambia según el estado. Tocala para
+  volver al tamaño normal. Una notificación clickeada también la agranda.
 - **Ir a Claude** trae Claude Desktop al frente; en sesiones de Codex es **Ir a Codex** (la ventana
   de Codex Desktop es un `ChatGPT.exe` del paquete `OpenAI.Codex_*`). Una sesión de la CLI en una
   terminal no se puede enfocar.
