@@ -43,5 +43,9 @@
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.0",
     "@fontsource/nunito": "^5.3.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TomiAndrade/pip.git"
   }
 }
