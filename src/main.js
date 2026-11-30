@@ -22,13 +22,20 @@ app.setAppUserModelId(app.isPackaged ? APP_ID : process.execPath);
 
 /* ---------- posición recordada ---------- */
 const stateFile = () => path.join(app.getPath('userData'), 'window-state.json');
+// La ventana se ancla por el borde DERECHO: el modo mini se achica hacia la derecha y al
+// agrandarse crece hacia la izquierda. Por eso se guarda "right" y no "x": si se guardara x,
+// cada arranque en mini correría la ventana WIDTH - ancho mini hacia la derecha.
+const clampX = (x, width, wa) => Math.min(Math.max(x, wa.x), wa.x + wa.width - width);
 function loadPos() {
   try {
-    const { x, y } = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
-    if (Number.isFinite(x) && Number.isFinite(y)) {
+    const s = JSON.parse(fs.readFileSync(stateFile(), 'utf8'));
+    const right = Number.isFinite(s.right) ? s.right : s.x + WIDTH;   // formato viejo: {x, y}
+    const y = s.y;
+    if (Number.isFinite(right) && Number.isFinite(y)) {
+      const x = right - WIDTH;
       const wa = screen.getDisplayMatching({ x, y, width: WIDTH, height: 60 }).workArea;
-      const visible = x + WIDTH > wa.x + 40 && x < wa.x + wa.width - 40 && y >= wa.y - 4 && y < wa.y + wa.height - 40;
-      if (visible) return { x, y };
+      const visible = right > wa.x + 40 && x < wa.x + wa.width - 40 && y >= wa.y - 4 && y < wa.y + wa.height - 40;
+      if (visible) return { x: clampX(x, WIDTH, wa), y };
     }
   } catch (_) {}
   const wa = screen.getPrimaryDisplay().workArea;
@@ -39,8 +46,8 @@ function savePos() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     if (!win || win.isDestroyed()) return;
-    const [x, y] = win.getPosition();
-    try { fs.writeFileSync(stateFile(), JSON.stringify({ x, y })); } catch (_) {}
+    const b = win.getBounds();
+    try { fs.writeFileSync(stateFile(), JSON.stringify({ right: b.x + b.width, y: b.y })); } catch (_) {}
   }, 300);
 }
 // Alto máximo disponible desde la posición actual hasta el borde inferior de la pantalla.
@@ -233,9 +240,14 @@ ipcMain.on('pip:resize', (_e, h, w) => {
   if (!win || !Number.isFinite(h)) return;
   const height = Math.max(40, Math.min(Math.ceil(h), maxHeight()));
   const b = win.getBounds();
-  // Ancho: el del modo mini si viene, si no el normal. La esquina izquierda queda fija.
+  // Ancho: el del modo mini si viene, si no el normal. El borde derecho queda fijo y la
+  // ventana nunca se sale de la pantalla (ej.: mini contra el borde y después agrandar).
   const width = Number.isFinite(w) ? Math.max(48, Math.min(Math.ceil(w), WIDTH)) : WIDTH;
-  if (b.height !== height || b.width !== width) win.setBounds({ x: b.x, y: b.y, width, height });
+  const x = clampX(b.x + b.width - width, width, screen.getDisplayMatching(b).workArea);
+  if (b.height !== height || b.width !== width || b.x !== x) {
+    win.setBounds({ x, y: b.y, width, height });
+    if (b.x !== x) savePos();
+  }
 });
 ipcMain.on('pip:notify', (_e, { title, body, id }) => {
   if (!Notification.isSupported()) return;

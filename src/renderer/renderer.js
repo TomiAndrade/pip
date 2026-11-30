@@ -11,6 +11,7 @@ let hooks = 'off', codexHooks = 'none', sawCodex = false, nodeOk = true, maxH = 
 // al abrir Pip se relee todo el log; si la sesión vuelve a tener actividad, reaparece.
 let dismissed = new Map();
 let mini = false, lastW = 0;   // modo mini: solo la mascota
+let menuOpen = false;          // desplegable de Opciones del pie
 let sessions = new Map(), open = false, detailId = null, pend = '', main = null, last = {}, lastH = 0, lastAtt = -1;
 
 const now = () => Date.now() / 1000;
@@ -181,13 +182,23 @@ function setupHTML() {
   if (codexHooks === 'on' && !sawCodex) h += card('Todavía no llegó nada de Codex. Codex no corre hooks nuevos hasta que los aprobás: <code>/hooks</code> en la terminal, o <b>Settings › Hooks</b> en la app. Después arrancá una sesión nueva.', '');
   return h;
 }
+// Pie: una pista y un único botón "Opciones" que despliega el menú.
 function footHTML() {
-  let h = '<span>Tocá un agente para ver sus tareas.</span>';
-  if (visible().some(s => view(s).st === 'done')) h += '<button data-act="cleardone">Quitar terminadas</button>';
-  if (hooks === 'on' || hooks === 'old') h += '<button data-act="unhooks">Quitar hooks</button>';
-  if (codexHooks === 'on' || codexHooks === 'old') h += '<button data-act="uncxhooks">Quitar Codex</button>';
-  h += '<button data-act="mini">Achicar</button>';
-  h += '<button data-act="hide">Ocultar</button>';
+  const nDone = visible().filter(s => view(s).st === 'done').length;
+  const items = [];
+  if (nDone) items.push(['cleardone', `Quitar terminadas (${nDone})`]);
+  items.push(['mini', 'Achicar a la mascota'], ['hide', 'Ocultar Pip']);
+  const danger = [];
+  if (hooks === 'on' || hooks === 'old') danger.push(['unhooks', 'Desconectar Claude Code']);
+  if (codexHooks === 'on' || codexHooks === 'old') danger.push(['uncxhooks', 'Desconectar Codex']);
+  const item = ([a, t], cls = '') => `<button role="menuitem" class="mi${cls}" data-act="${a}">${esc(t)}</button>`;
+  let h = `<span class="fhint">Tocá un agente para ver sus tareas.</span>
+    <button class="optbtn" data-act="menu" aria-haspopup="menu" aria-expanded="${menuOpen}" aria-controls="optmenu">Opciones<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>`;
+  if (menuOpen) {
+    h += `<div class="menu" id="optmenu" role="menu" aria-label="Opciones">${items.map(i => item(i)).join('')}`;
+    if (danger.length) h += `<div class="msep" role="separator"></div>${danger.map(i => item(i, ' warn')).join('')}`;
+    h += '</div>';
+  }
   return h;
 }
 function render() {
@@ -201,6 +212,7 @@ function render() {
   const mb = $('mBar'); mb.classList.toggle('ind', !!v && v.p == null && v.st === 'working'); mb.firstChild.style.setProperty('--p', v && v.p != null ? Math.round(v.p * 100) + '%' : '0%');
   const att = list.filter(s => { const x = view(s).st; return x === 'question' || x === 'permission'; }).length;
   $('count').textContent = list.length; $('tog').classList.toggle('att', att > 0); $('tog').setAttribute('aria-expanded', open);
+  if (!open || detailId) menuOpen = false;
   $('panel').hidden = !open;
   set('setup', setupHTML());
   const d = detailId && sessions.get(detailId);
@@ -225,8 +237,8 @@ function setMini(on, save = true) {
   mini = !!on;
   if (mini) { open = false; detailId = null; }
   document.body.classList.toggle('mini', mini);
-  $('mainBtn').setAttribute('aria-label', mini ? 'Agrandar Pip' : 'Ver el agente principal');
-  $('mainBtn').title = mini ? 'Agrandar' : '';
+  $('pipBtn').setAttribute('aria-label', mini ? 'Agrandar Pip' : 'Achicar Pip');
+  $('pipBtn').title = mini ? 'Agrandar' : 'Achicar';
   if (save) store.set('pip.mini', mini);
   lastH = 0; render();
 }
@@ -238,6 +250,12 @@ async function openSession(s) {
   say(r.ok ? `Buscá «${clean(s.title || proj(s), 50)}» en la barra lateral de ${APP[app]}.` : r.msg);
 }
 async function act(a, el) {
+  if (a === 'menu') {
+    menuOpen = !menuOpen; render();
+    if (menuOpen) { const f = document.querySelector('#optmenu .mi'); if (f) f.focus(); }
+    return;
+  }
+  menuOpen = false;   // cualquier opción elegida cierra el menú
   try {
     if (a === 'back') detailId = null;
     else if (a === 'hide') pip.hide();
@@ -273,8 +291,9 @@ pip.onEvents(({ text, live, reset }) => {
 });
 pip.onFocusSession(id => showDetail(sessions.get(id)));
 
+// La mascota achica y agranda; el texto de al lado abre el agente principal.
+$('pipBtn').onclick = () => setMini(!mini);
 $('mainBtn').onclick = () => {
-  if (mini) { setMini(false); return; }
   if (!main) { open = !open; detailId = null; render(); }
   else if (open && detailId === main.id) { open = false; detailId = null; render(); }
   else showDetail(main);
@@ -288,6 +307,18 @@ $('panel').onclick = e => {
   else if (b.dataset.act) act(b.dataset.act, b);
 };
 $('pill').addEventListener('animationend', () => $('pill').classList.remove('ping'));
+// Menú de Opciones: Escape lo cierra y devuelve el foco; flechas recorren los ítems;
+// un clic fuera del menú lo cierra.
+document.addEventListener('keydown', e => {
+  if (!menuOpen) return;
+  const its = [...document.querySelectorAll('#optmenu .mi')], i = its.indexOf(document.activeElement);
+  if (e.key === 'Escape') { menuOpen = false; render(); const b = document.querySelector('.optbtn'); if (b) b.focus(); }
+  else if (e.key === 'ArrowDown' && its.length) { e.preventDefault(); its[(i + 1) % its.length].focus(); }
+  else if (e.key === 'ArrowUp' && its.length) { e.preventDefault(); its[(i - 1 + its.length) % its.length].focus(); }
+});
+document.addEventListener('mousedown', e => {
+  if (menuOpen && !e.target.closest('#optmenu, .optbtn')) { menuOpen = false; render(); }
+});
 { const d = store.get('pip.dismissed', []);
   if (Array.isArray(d)) dismissed = new Map(d.filter(p => Array.isArray(p) && typeof p[0] === 'string' && Number.isFinite(p[1]))); }
 if (store.get('pip.mini', false) === true) setMini(true, false);

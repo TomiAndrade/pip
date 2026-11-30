@@ -24,10 +24,13 @@ avisa fin de turno.
 
 - Arrastrá la pastilla desde los puntitos de la izquierda; la posición se recuerda.
 - Click en el agente principal o en uno de la lista para ver sus tareas y el último comando.
-- Las sesiones terminadas tienen una **×** para sacarlas de la lista, y el pie del panel tiene
-  **Quitar terminadas**. Se recuerda entre aperturas; si la sesión vuelve a tener actividad, reaparece.
-- **Achicar** (pie del panel) deja solo la mascota, que igual cambia según el estado. Tocala para
-  volver al tamaño normal. Una notificación clickeada también la agranda.
+- Las sesiones terminadas tienen una **×** para sacarlas de la lista, y **Opciones › Quitar
+  terminadas** saca todas. Se recuerda entre aperturas; si la sesión vuelve a tener actividad, reaparece.
+- **Tocá la mascota** para achicar Pip: queda solo ella, que igual cambia según el estado. Volvé a
+  tocarla para agrandarlo. Una notificación clickeada también lo agranda. La ventana se ancla por el
+  borde derecho (la mascota queda a la derecha y al agrandarse crece hacia la izquierda) y nunca se
+  sale de la pantalla.
+- **Opciones** (pie del panel): quitar terminadas, achicar, ocultar y desconectar Claude Code / Codex.
 - **Ir a Claude** trae Claude Desktop al frente; en sesiones de Codex es **Ir a Codex** (la ventana
   de Codex Desktop es un `ChatGPT.exe` del paquete `OpenAI.Codex_*`). Una sesión de la CLI en una
   terminal no se puede enfocar.
